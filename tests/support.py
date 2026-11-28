@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 from desk.http import serve_desk
 from dispatch.http import serve_dispatch
+from studio.http import serve_studio
 from wire import JSONHandler, running_server, send_json
 
 
@@ -23,6 +24,7 @@ class Workshop:
         self.desk_db = directory / 'desk.sqlite3'
         self.desk_lifetime = self.resources.enter_context(ExitStack())
         self.dispatch_lifetime = self.resources.enter_context(ExitStack())
+        self.studio_lifetime = self.resources.enter_context(ExitStack())
         try:
             self.restart()
         except BaseException:
@@ -39,12 +41,18 @@ class Workshop:
     def stop_dispatch(self):
         self.dispatch_lifetime.close()
 
+    def stop_studio(self):
+        self.studio_lifetime.close()
+
     def restart(self):
+        self.stop_studio()
         self.stop_dispatch()
         self.stop_desk()
         self.desk = self.desk_lifetime.enter_context(running_server(serve_desk(self.desk_db)))
         dispatch = serve_dispatch(self.dispatch_db, self.desk.server_port)
         self.dispatch = self.dispatch_lifetime.enter_context(running_server(dispatch))
+        studio = serve_studio(self.dispatch_db, self.desk.server_port)
+        self.studio = self.studio_lifetime.enter_context(running_server(studio))
 
     def call(self, side, route, /, *, status=200, **payload):
         expected = status
@@ -84,6 +92,36 @@ class Workshop:
 
     def close(self, close_id='finish', *, round_id='R', status=200):
         return self.call('dispatch', 'close_round', status=status, round_id=round_id, close_id=close_id)
+
+    def followup(self, revision_id, edit, *, status=200):
+        return self.call('studio', 'save_followup', status=status,
+                         revision_id=revision_id, edit=edit)
+
+    def merge(self, left_followup_id, right_followup_id, plan, *, status=200):
+        return self.call('studio', 'open_merge', status=status,
+                         left_followup_id=left_followup_id,
+                         right_followup_id=right_followup_id, plan=plan)
+
+    def decide(self, merge_id, decisions, *, status=200):
+        return self.call('studio', 'decide_merge', status=status,
+                         merge_id=merge_id, decisions=decisions)
+
+    def release(self, merge_id, *, status=200):
+        return self.call('studio', 'release_merge', status=status, merge_id=merge_id)
+
+    def annotate(self, receipt, revision_id, passage_id, start, end, comment, *, status=200):
+        return self.call('studio', 'annotate', status=status, receipt=receipt,
+                         revision_id=revision_id, passage_id=passage_id,
+                         start=start, end=end, comment=comment)
+
+    def followup_view(self, followup_id, *, status=200):
+        return self.call('studio', 'followup_view', status=status, followup_id=followup_id)
+
+    def merge_view(self, merge_id, *, status=200):
+        return self.call('studio', 'merge_view', status=status, merge_id=merge_id)
+
+    def manuscript_view(self, manuscript, *, status=200):
+        return self.call('studio', 'manuscript_view', status=status, manuscript=manuscript)
 
     def deliveries(self, round_id='R'):
         return self.call('desk', 'round_deliveries', round_id=round_id)['deliveries']

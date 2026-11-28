@@ -79,6 +79,60 @@ CREATE TABLE IF NOT EXISTS close_ids (
 CREATE TABLE IF NOT EXISTS sample_installations (
     sample_id TEXT PRIMARY KEY NOT NULL
 );
+CREATE TABLE IF NOT EXISTS followups (
+    followup_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    manuscript TEXT NOT NULL REFERENCES manuscripts(manuscript),
+    base_revision_id INTEGER NOT NULL REFERENCES revisions(revision_id),
+    branch_no INTEGER NOT NULL,
+    edit_json TEXT NOT NULL,
+    UNIQUE (base_revision_id, branch_no)
+);
+CREATE TABLE IF NOT EXISTS followup_passages (
+    followup_id INTEGER NOT NULL REFERENCES followups(followup_id),
+    position INTEGER NOT NULL,
+    passage_id TEXT NOT NULL,
+    body TEXT NOT NULL,
+    origins_json TEXT NOT NULL,
+    PRIMARY KEY (followup_id, position)
+);
+CREATE TABLE IF NOT EXISTS merge_plans (
+    merge_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    manuscript TEXT NOT NULL REFERENCES manuscripts(manuscript),
+    base_revision_id INTEGER NOT NULL REFERENCES revisions(revision_id),
+    left_followup_id INTEGER NOT NULL REFERENCES followups(followup_id),
+    right_followup_id INTEGER NOT NULL REFERENCES followups(followup_id),
+    plan_json TEXT NOT NULL,
+    decision_json TEXT,
+    UNIQUE (left_followup_id, right_followup_id)
+);
+CREATE TABLE IF NOT EXISTS merge_passages (
+    merge_id INTEGER NOT NULL REFERENCES merge_plans(merge_id),
+    position INTEGER NOT NULL,
+    passage_id TEXT NOT NULL,
+    body TEXT NOT NULL,
+    origins_json TEXT NOT NULL,
+    PRIMARY KEY (merge_id, position)
+);
+CREATE TABLE IF NOT EXISTS publications (
+    publication_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    manuscript TEXT NOT NULL,
+    merge_id INTEGER REFERENCES merge_plans(merge_id),
+    revision_id INTEGER NOT NULL REFERENCES revisions(revision_id),
+    base_revision_id INTEGER NOT NULL REFERENCES revisions(revision_id),
+    UNIQUE (merge_id)
+);
+CREATE TABLE IF NOT EXISTS annotations (
+    annotation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    revision_id INTEGER NOT NULL REFERENCES revisions(revision_id),
+    passage_id TEXT NOT NULL,
+    start_index INTEGER NOT NULL,
+    end_index INTEGER NOT NULL,
+    original_text TEXT NOT NULL,
+    comment TEXT NOT NULL,
+    receipt TEXT,
+    created_sequence INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS annotations_by_revision ON annotations(revision_id, passage_id);
 COMMIT;
 '''
 

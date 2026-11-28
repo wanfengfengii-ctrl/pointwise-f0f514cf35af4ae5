@@ -62,6 +62,23 @@ python3.11 -B -m dispatch.http --db dispatch.sqlite3 --desk-port 8041 --port 804
 
 点评台以整张原单为单位首次实交。同选项重投复领原稿、段落和首执。另一项迟到时返回 `choice_already_delivered`。台端可以脱离排发继续办理。两个服务绑定环回地址，由可信值班人员在本机调用。
 
+## 课中续修工坊（studio）JSON 接口
+
+续修工坊与排发端共用一份 SQLite 库，登记批注时经环回向点评台核验首执。字符身份以冻稿段落从零计的下标表示：续修编辑是一组有序片段，`{"origin":[起,止)}` 保留并携带原字身份，`{"insert":"文"}` 插入没有身份的新字。移动即把原字片段放到新位置；复制由一个保留片段加一段同文插入构成，故副本不继承批注；替换等于删旧字加新插入，同文也不继承。单稿内同一原下标至多出现一次，重复返回 `duplicate_origin`。
+
+| 路径 | 请求字段 | 结果 |
+| --- | --- | --- |
+| `/save_followup` | `revision_id`, `edit`（含每段 `passage_id` 与 `parts`） | 后续稿号、分支号与新正文。段集须与冻稿一致，越界返回 `origin_out_of_bounds`。 |
+| `/open_merge` | `left_followup_id`, `right_followup_id`, `plan` | 并稿号、定稿候选正文与 `conflicts`。同一原字在两份后续稿都存留且同时入选时列为冲突，`publishable` 为假。 |
+| `/decide_merge` | `merge_id`, `decisions` | 逐项显式裁定：`continuing_branch` 指明哪份是续存，`copy_range` 指明视为新副本的输出区间。漏裁、错裁或区间不符返回 422。 |
+| `/release_merge` | `merge_id` | 无冲突或已裁定后生成新稿次并发布；未裁定冲突返回 `unresolved_merge_conflict`，重复发布返回 `already_published`。 |
+| `/annotate` | `receipt`, `revision_id`, `passage_id`, `start`, `end`, `comment` | 按原首执、原稿次、原段与从零计半开字符区间登记批注，重投沿用同一组原号。首执或绑定不符按 4xx 拒绝。 |
+| `/followup_view` | `followup_id` | 后续稿正文与逐条批注的再锚定结果。 |
+| `/merge_view` | `merge_id` | 并稿正文、冲突、裁定状态与批注再锚定结果。 |
+| `/manuscript_view` | `manuscript` | 已发布定稿上的全部原批注回读，含发布后迟到的原件批注。 |
+
+批注再锚定把每条原区间解析为若干分段：`retained` 段给出新稿输出区间与文字，原范围被移动拆开时分段列出；已删字按连续区间单列 `deleted` 段并附原文。整条状态取 `retained`（原字全在）、`partial`（部分已删）或 `missing`（全删）。发布后迟到的原件批注仍可在新稿回读，但已经生成的结课件固定不改字。
+
 ## 结课截面
 
 首次结课在排发事务内关闭签发并从点评台读取一次已提交实交截面。取得截面后按实交首执汇编当时已登记的点评，实交无意见时也保留该笔，空截面生成空结课件。台端读取失败时本次关闭与报告一起回退。旧单可以晚于截面实交，点评仍可登记，固定结课件保留原内容。同一轮使用新结课号时关联原固定件，已用结课号跨轮返回 `close_id_mismatch`。
