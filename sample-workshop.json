@@ -1,0 +1,10 @@
+{
+  "sample_id": "evening-letters-1",
+  "round_id": "evening-letters",
+  "members": ["A", "B", "C"],
+  "manuscripts": [
+    {"author": "A", "manuscript": "归途", "passages": [{"id": "p1", "text": "夜班车沿着江岸开过。"}]},
+    {"author": "B", "manuscript": "旧站", "passages": [{"id": "p1", "text": "旧站的钟慢了三分钟。"}, {"id": "p2", "text": "她在最后一盏灯下停住。"}]},
+    {"author": "C", "manuscript": "回信", "passages": [{"id": "p1", "text": "信封上只写了街名。"}]}
+  ]
+}
